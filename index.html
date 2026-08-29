@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>星座図鑑・クイズ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-950 text-white min-h-screen p-4">
+<div class="max-w-4xl mx-auto">
+  <div class="flex justify-between items-center mb-4">
+    <div>
+      <h1 class="text-2xl font-bold text-yellow-300">星座図鑑</h1>
+      <p class="text-gray-400 text-sm">黄道12星座をクリックして神話を探ろう</p>
+    </div>
+    <button id="quizBtn" onclick="toggleMode()" class="px-4 py-2 bg-purple-700 hover:bg-purple-600 text-white rounded-lg font-medium text-sm transition" aria-label="クイズモード切替">クイズモード</button>
+  </div>
+
+  <div class="grid md:grid-cols-3 gap-4">
+    <!-- 星図エリア -->
+    <div class="md:col-span-2 bg-gray-900 rounded-2xl overflow-hidden" style="min-height:400px">
+      <svg id="starMap" viewBox="0 0 600 400" class="w-full h-full cursor-pointer" role="img" aria-label="黄道12星座の星図">
+        <!-- 背景の星 -->
+        <rect width="600" height="400" fill="#050a1a"/>
+      </svg>
+    </div>
+
+    <!-- 情報パネル -->
+    <div id="infoPanel" class="bg-gray-900 rounded-2xl p-5">
+      <div id="defaultMsg" class="text-gray-500 text-center mt-10">
+        <div class="text-4xl mb-3">✨</div>
+        <p>星座をクリックすると<br>情報が表示されます</p>
+      </div>
+      <div id="constellationInfo" class="hidden">
+        <div id="constSymbol" class="text-5xl text-center mb-3"></div>
+        <h2 id="constName" class="text-xl font-bold text-yellow-300 text-center mb-1"></h2>
+        <div id="constLatin" class="text-gray-400 text-xs text-center mb-3"></div>
+        <div class="space-y-3 text-sm">
+          <div>
+            <div class="text-yellow-400 font-medium mb-1">観測時期</div>
+            <div id="constSeason" class="text-gray-300"></div>
+          </div>
+          <div>
+            <div class="text-yellow-400 font-medium mb-1">主な星</div>
+            <div id="constStars" class="text-gray-300"></div>
+          </div>
+          <div>
+            <div class="text-yellow-400 font-medium mb-1">神話</div>
+            <div id="constMyth" class="text-gray-300 leading-relaxed text-xs"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- クイズエリア -->
+  <div id="quizArea" class="hidden mt-4 bg-gray-900 rounded-2xl p-5">
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-lg font-bold text-purple-300">クイズモード</h2>
+      <div class="text-sm text-gray-400">スコア: <span id="quizScore" class="text-white font-bold">0</span> / <span id="quizTotal">0</span></div>
+    </div>
+    <div id="quizContent">
+      <div class="text-center mb-4">
+        <div id="quizSymbol" class="text-8xl mb-2"></div>
+        <p class="text-gray-300">この星座の名前は？</p>
+      </div>
+      <div id="quizChoices" class="grid grid-cols-2 gap-3"></div>
+    </div>
+    <div id="quizResult" class="hidden text-center py-4">
+      <div id="quizResultIcon" class="text-5xl mb-2"></div>
+      <div id="quizResultText" class="text-lg font-bold mb-3"></div>
+      <button onclick="nextQuiz()" class="px-6 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg font-medium transition" aria-label="次の問題">次の問題</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CONSTELLATIONS = [
+  {
+    id: 'aries', name: '牡羊座', latin: 'Aries', symbol: '♈', season: '12月〜3月',
+    stars: 'ハマル（α星）、シェラタン（β星）',
+    myth: '黄金の羊毛を持つ飛ぶ羊の星座。ギリシャ神話でフリクソスとヘレーを助けた神聖な羊で、その羊毛がアルゴー伝説の目的地となった黄金の羊毛。',
+    x: 380, y: 150, lines: [[380,150],[410,140],[430,145]]
+  },
+  {
+    id: 'taurus', name: '牡牛座', latin: 'Taurus', symbol: '♉', season: '1月〜4月',
+    stars: 'アルデバラン（α星）、エルナト（β星）',
+    myth: 'ゼウスが白い牡牛に変身してエウロパを誘惑した姿とされる。プレアデス星団（すばる）を含む有名な星座。',
+    x: 320, y: 130, lines: [[320,130],[290,120],[280,100],[310,115],[320,130],[350,110]]
+  },
+  {
+    id: 'gemini', name: '双子座', latin: 'Gemini', symbol: '♊', season: '2月〜5月',
+    stars: 'カストル（α星）、ポルックス（β星）',
+    myth: 'ゼウスの双子の息子カストルとポルックス。カストルが死後も兄弟の絆を守るため、ゼウスが共に星にしたとされる。',
+    x: 250, y: 120, lines: [[240,100],[250,120],[260,140],[270,100],[280,120],[290,140]]
+  },
+  {
+    id: 'cancer', name: '蟹座', latin: 'Cancer', symbol: '♋', season: '3月〜6月',
+    stars: 'アルタルフ（β星）、アクベンス（α星）',
+    myth: 'ヘラクレスがヒュドラと戦う際に、ヘラが遣わした蟹。ヘラクレスに踏みつぶされたが、その忠誠を称えてヘラが天に上げた。',
+    x: 190, y: 140, lines: [[185,135],[200,130],[195,150],[175,145],[190,140]]
+  },
+  {
+    id: 'leo', name: '獅子座', latin: 'Leo', symbol: '♌', season: '4月〜7月',
+    stars: 'レグルス（α星）、デネボラ（β星）',
+    myth: 'ヘラクレスの12の難行の第1番目、ネメアのライオン。不死身の皮を持つ怪物ライオンをヘラクレスが素手で倒した。',
+    x: 120, y: 150, lines: [[100,130],[120,120],[140,130],[160,150],[150,170],[120,165],[100,155],[100,130],[120,120]]
+  },
+  {
+    id: 'virgo', name: '乙女座', latin: 'Virgo', symbol: '♍', season: '5月〜8月',
+    stars: 'スピカ（α星）、ポリマ（γ星）',
+    myth: '豊穣の女神デメテルの娘ペルセポネ。麦の穂を持つ姿とされ、彼女が地上にいる期間が春夏、冥界にいる期間が秋冬とされる。',
+    x: 80, y: 200, lines: [[80,180],[90,200],[75,220],[95,230],[80,200]]
+  },
+  {
+    id: 'libra', name: '天秤座', latin: 'Libra', symbol: '♎', season: '6月〜9月',
+    stars: 'ズベンエルゲヌビ（α星）、ズベンエスカマリ（β星）',
+    myth: '正義の女神アストラエアが持つ天秤。万物の善悪と運命を量るとされ、秋分点がこの星座にあった時代に作られた。',
+    x: 90, y: 270, lines: [[80,260],[100,260],[90,280],[70,280],[100,280],[90,260]]
+  },
+  {
+    id: 'scorpio', name: '蠍座', latin: 'Scorpius', symbol: '♏', season: '7月〜10月',
+    stars: 'アンタレス（α星）、アクラブ（β星）',
+    myth: 'オリオンを倒した巨大な蠍。オリオンが「どんな生き物でも倒せる」と豪語したため、女神アルテミスが遣わした。2者は対極に置かれ共に天に輝く。',
+    x: 140, y: 310, lines: [[140,290],[150,310],[160,330],[150,350],[140,360],[130,350],[150,320],[170,320]]
+  },
+  {
+    id: 'sagittarius', name: '射手座', latin: 'Sagittarius', symbol: '♐', season: '8月〜11月',
+    stars: 'ルクバト（α星）、アルケブ（β星）',
+    myth: '賢いケンタウロスのケイローン（またはクロトス）の姿。弓を引いて銀河の中心方向（蠍の心臓）を狙っている。',
+    x: 220, y: 340, lines: [[210,330],[230,320],[250,330],[240,350],[220,360],[210,350]]
+  },
+  {
+    id: 'capricorn', name: '山羊座', latin: 'Capricornus', symbol: '♑', season: '9月〜12月',
+    stars: 'デネブ・アルギエディ（δ星）、ダビー（α星）',
+    myth: '牧神パーンが怪物テュポーンから逃げる際に魚に変身しようとして半分だけ変身した姿。または農業の神の化身。',
+    x: 320, y: 330, lines: [[310,320],[340,315],[360,330],[350,350],[320,355],[300,340],[310,320]]
+  },
+  {
+    id: 'aquarius', name: '水瓶座', latin: 'Aquarius', symbol: '♒', season: '10月〜1月',
+    stars: 'サダルスウド（β星）、サダルメリク（α星）',
+    myth: '神々に水（またはネクター）を運ぶガニュメデスの姿。ゼウスに見初められてオリュンポスの給仕係となった美少年。',
+    x: 400, y: 300, lines: [[390,290],[410,300],[400,320],[420,310],[430,330]]
+  },
+  {
+    id: 'pisces', name: '魚座', latin: 'Pisces', symbol: '♓', season: '11月〜2月',
+    stars: 'エタ・ピスキウム（η星）、アルレシャ（α星）',
+    myth: 'アフロディテとエロスが怪物テュポーンから逃げる際に魚に変身した姿。2匹の魚はリボンで繋がれている。',
+    x: 460, y: 200, lines: [[450,190],[470,200],[460,220],[480,180],[490,200],[480,220]]
+  }
+];
+
+let selectedConst = null;
+let quizMode = false;
+let quizIndex = 0;
+let quizScore = 0;
+let quizOrder = [];
+let quizAnswered = false;
+
+function initStarMap() {
+  const svg = document.getElementById('starMap');
+
+  // 背景の小さな星を追加
+  for (let i = 0; i < 150; i++) {
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.setAttribute('cx', Math.random() * 600);
+    circle.setAttribute('cy', Math.random() * 400);
+    circle.setAttribute('r', Math.random() * 1.2 + 0.3);
+    circle.setAttribute('fill', 'white');
+    circle.setAttribute('opacity', (Math.random() * 0.6 + 0.2).toString());
+    svg.appendChild(circle);
+  }
+
+  CONSTELLATIONS.forEach(c => {
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('class', 'constellation-group cursor-pointer');
+    g.setAttribute('role', 'button');
+    g.setAttribute('aria-label', c.name);
+
+    // ライン
+    if (c.lines && c.lines.length > 1) {
+      for (let i = 0; i < c.lines.length - 1; i++) {
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', c.lines[i][0]);
+        line.setAttribute('y1', c.lines[i][1]);
+        line.setAttribute('x2', c.lines[i+1][0]);
+        line.setAttribute('y2', c.lines[i+1][1]);
+        line.setAttribute('stroke', '#4a6fa5');
+        line.setAttribute('stroke-width', '1');
+        line.setAttribute('opacity', '0.6');
+        g.appendChild(line);
+      }
+    }
+
+    // 主星
+    c.lines.forEach((pt, idx) => {
+      const star = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      star.setAttribute('cx', pt[0]);
+      star.setAttribute('cy', pt[1]);
+      star.setAttribute('r', idx === 0 ? '4' : '2.5');
+      star.setAttribute('fill', idx === 0 ? '#fde68a' : '#93c5fd');
+      star.setAttribute('opacity', '0.9');
+      g.appendChild(star);
+    });
+
+    // ラベル
+    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    text.setAttribute('x', c.x);
+    text.setAttribute('y', c.y + 20);
+    text.setAttribute('text-anchor', 'middle');
+    text.setAttribute('fill', '#9ca3af');
+    text.setAttribute('font-size', '9');
+    text.setAttribute('font-family', 'sans-serif');
+    text.textContent = c.name;
+    g.appendChild(text);
+
+    g.addEventListener('click', () => selectConstellation(c));
+    g.addEventListener('mouseover', () => {
+      text.setAttribute('fill', '#fde68a');
+    });
+    g.addEventListener('mouseout', () => {
+      text.setAttribute('fill', selectedConst?.id === c.id ? '#fde68a' : '#9ca3af');
+    });
+
+    svg.appendChild(g);
+  });
+}
+
+function selectConstellation(c) {
+  if (quizMode) return;
+  selectedConst = c;
+  document.getElementById('defaultMsg').classList.add('hidden');
+  document.getElementById('constellationInfo').classList.remove('hidden');
+  document.getElementById('constSymbol').textContent = c.symbol;
+  document.getElementById('constName').textContent = c.name;
+  document.getElementById('constLatin').textContent = c.latin;
+  document.getElementById('constSeason').textContent = c.season;
+  document.getElementById('constStars').textContent = c.stars;
+  document.getElementById('constMyth').textContent = c.myth;
+}
+
+function toggleMode() {
+  quizMode = !quizMode;
+  const btn = document.getElementById('quizBtn');
+  const quizArea = document.getElementById('quizArea');
+  if (quizMode) {
+    btn.textContent = '図鑑モード';
+    btn.className = 'px-4 py-2 bg-yellow-600 hover:bg-yellow-500 text-white rounded-lg font-medium text-sm transition';
+    quizArea.classList.remove('hidden');
+    quizScore = 0;
+    quizIndex = 0;
+    quizOrder = [...Array(CONSTELLATIONS.length).keys()].sort(() => Math.random() - 0.5);
+    document.getElementById('quizScore').textContent = '0';
+    document.getElementById('quizTotal').textContent = '0';
+    loadQuiz();
+  } else {
+    btn.textContent = 'クイズモード';
+    btn.className = 'px-4 py-2 bg-purple-700 hover:bg-purple-600 text-white rounded-lg font-medium text-sm transition';
+    quizArea.classList.add('hidden');
+  }
+}
+
+function loadQuiz() {
+  quizAnswered = false;
+  document.getElementById('quizResult').classList.add('hidden');
+  document.getElementById('quizContent').classList.remove('hidden');
+
+  const correct = CONSTELLATIONS[quizOrder[quizIndex % quizOrder.length]];
+  document.getElementById('quizSymbol').textContent = correct.symbol;
+
+  // 4択生成
+  const choices = [correct];
+  const pool = CONSTELLATIONS.filter(c => c.id !== correct.id);
+  while (choices.length < 4) {
+    const r = pool[Math.floor(Math.random() * pool.length)];
+    if (!choices.find(c => c.id === r.id)) choices.push(r);
+  }
+  choices.sort(() => Math.random() - 0.5);
+
+  const container = document.getElementById('quizChoices');
+  container.innerHTML = '';
+  choices.forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'py-3 px-4 bg-gray-800 hover:bg-gray-700 text-white rounded-xl font-medium transition text-center';
+    btn.textContent = `${c.symbol} ${c.name}`;
+    btn.setAttribute('aria-label', c.name);
+    btn.addEventListener('click', () => answerQuiz(c.id === correct.id, c.name, correct.name, btn, container));
+    container.appendChild(btn);
+  });
+}
+
+function answerQuiz(isCorrect, chosen, correctName, btn, container) {
+  if (quizAnswered) return;
+  quizAnswered = true;
+
+  if (isCorrect) {
+    quizScore++;
+    btn.className = 'py-3 px-4 bg-green-700 text-white rounded-xl font-bold transition text-center';
+  } else {
+    btn.className = 'py-3 px-4 bg-red-700 text-white rounded-xl font-bold transition text-center';
+    container.querySelectorAll('button').forEach(b => {
+      if (b.textContent.includes(correctName)) b.className = 'py-3 px-4 bg-green-700 text-white rounded-xl font-bold transition text-center';
+    });
+  }
+
+  quizIndex++;
+  document.getElementById('quizScore').textContent = quizScore;
+  document.getElementById('quizTotal').textContent = quizIndex;
+
+  setTimeout(() => {
+    document.getElementById('quizContent').classList.add('hidden');
+    document.getElementById('quizResult').classList.remove('hidden');
+    document.getElementById('quizResultIcon').textContent = isCorrect ? '⭐' : '❌';
+    document.getElementById('quizResultText').textContent = isCorrect ? '正解！' : `不正解... 正解は「${correctName}」`;
+    document.getElementById('quizResultText').className = `text-lg font-bold mb-3 ${isCorrect ? 'text-green-400' : 'text-red-400'}`;
+  }, 600);
+}
+
+function nextQuiz() {
+  loadQuiz();
+}
+
+initStarMap();
+</script>
+</body>
+</html>
